@@ -1,33 +1,48 @@
-import fs from 'fs';
 import chalk from 'chalk';
+import fs from 'fs';
+import pegaArquivo from './index.js';
+import listaValidada from './http-validacao.js';
 
-function trataErro(erro) {
-  console.log(erro);
-  throw new Error(chalk.red(erro.code, 'não há arquivo no diretório'));
-}
+const caminho = process.argv;
 
-// async/await
-
-async function pegaArquivo(caminhoDoArquivo) {
-  try {
-    const encoding = 'utf-8';
-    const texto = await fs.promises.readFile(caminhoDoArquivo, encoding)
-    console.log(chalk.green(texto));
-  } catch (erro) {
-    trataErro(erro)
+async function imprimeLista(valida, resultado, identificador = '') {
+  if (valida) {
+    console.log(
+      chalk.yellow('lista validada'),
+      chalk.black.bgGreen(identificador),
+      await listaValidada(resultado));    
+  } else {
+    console.log(
+      chalk.yellow('lista de links'),
+      chalk.black.bgGreen(identificador),
+      resultado);
   }
 }
 
 
-// promises com then()
+async function processaTexto(argumentos) {
+  const caminho = argumentos[2];
+  const valida = argumentos[3] === '--valida';
 
-// function pegaArquivo(caminhoDoArquivo) {
-//   const encoding = 'utf-8';
-//   fs.promises
-//     .readFile(caminhoDoArquivo, encoding)
-//     .then((texto) => console.log(chalk.green(texto)))
-//     .catch(trataErro)
-// }
+  try {
+    fs.lstatSync(caminho);
+  } catch (erro) {
+    if (erro.code === 'ENOENT') {
+      console.log('arquivo ou diretório não existe');
+      return;
+    }
+  }
 
-pegaArquivo('./arquivos/texto.md');
-pegaArquivo('./arquivos/');
+  if (fs.lstatSync(caminho).isFile()) {
+    const resultado = await pegaArquivo(argumentos[2]);
+    imprimeLista(valida, resultado);
+  } else if (fs.lstatSync(caminho).isDirectory()) {
+    const arquivos = await fs.promises.readdir(caminho)
+    arquivos.forEach(async (nomeDeArquivo) => {
+      const lista = await pegaArquivo(`${caminho}/${nomeDeArquivo}`)
+      imprimeLista(valida, lista, nomeDeArquivo)
+    })
+  }
+}
+
+processaTexto(caminho);
